@@ -17,9 +17,13 @@ input{width:190px;text-align:center}button{background:#3a2a17}progress{width:min
 <div id="gate"><img src="index.180x180.png" alt=""><h1>ABYSS FORGE</h1>
 <form id="ask" hidden><input id="code" aria-label="Giriş kodu" placeholder="Giriş kodu" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button>Aç</button></form>
 <progress id="bar" max="1" value="0" hidden></progress><div id="say" role="status"></div></div>
+<script>
+// Two dots per point look sharp on a phone; the third only costs heat.
+const DOTS=Math.min(window.devicePixelRatio||1,2);try{Object.defineProperty(window,'devicePixelRatio',{get:()=>DOTS,configurable:true})}catch(e){}
+</script>
 <script src="index.js"></script>
 <script>
-const PACK={"version":"ac5b2e0d58ae","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"G0DhpLEFNqdsD7UNcjpqYl3eIKy3otV/2zWVlKZqipfA","size":90389664,"wasm":32012415,"total":122402387,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":8388636},{"file":"part10.bin","size":6503612}]};
+const PACK={"version":"9b16a618a181","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"DdVy1yTdLRo2JTEX1efRD7Ru5fdQxfqZkRoqVNixtkau","size":90576548,"wasm":32012415,"total":122589271,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":8388636},{"file":"part10.bin","size":6690496}]};
 const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const STORE='abyss-'+PACK.version;
 // The unlocked key stays on this device and cannot be read back out of the browser.
@@ -44,7 +48,8 @@ const wasm=await piece('index.wasm',PACK.wasm,step);
 const real=window.fetch;window.fetch=(u,...r)=>String(u.url||u).split('?')[0].endsWith('index.wasm')?Promise.resolve(new Response(wasm,{headers:{'content-type':'application/wasm'}})):real.call(window,u,...r);
 say('Uçurum açılıyor…');
 const engine=new Engine({args:['--main-pack','index.pck'],canvasResizePolicy:2,executable:'index',experimentalVK:false,fileSizes:{'index.pck':PACK.size,'index.wasm':PACK.wasm},focusCanvas:true,gdextensionLibs:[]});
-await Promise.all([engine.init('index'),engine.preloadFile(pck.buffer,'index.pck')]);await engine.start({});$('gate').remove()}
+await Promise.all([engine.init('index'),engine.preloadFile(pck.buffer,'index.pck')]);await engine.start({});
+const from=Date.now();await new Promise(ok=>{const look=()=>{const w=window.abyssWarm||0;if(w>=2||Date.now()-from>40000)return ok();say('Efektler hazırlanıyor… %'+Math.round(w*100));$('bar').value=w;setTimeout(look,120)};look()});$('gate').remove()}
 const fail=e=>{console.error(e);say('Açılamadı: '+(e&&e.message||e)+'. İnternetini kontrol edip sayfayı yenile; inen parçalar saklandı.')};
 $('ask').onsubmit=async e=>{e.preventDefault();$('code').blur();say('Kod deneniyor…');try{const key=await turn($('code').value);if(!await fits(key)){say('Kod yanlış.');return}await kept(key);await play(key)}catch(x){fail(x)}};
 (async()=>{const no=Engine.getMissingFeatures({threads:false});if(no.length)return say('Bu tarayıcı oyunu açamıyor: '+no.join(', '));
