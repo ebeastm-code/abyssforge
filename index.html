@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>ABYSS FORGE</title>
+<link rel="icon" type="image/png" href="index.icon.png"><link rel="apple-touch-icon" href="index.apple-touch-icon.png"><link rel="manifest" href="index.manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}body{background:#0d0d0f;color:#d8c49a;overflow:hidden;touch-action:none;font-family:Georgia,serif}
+#canvas{display:block}#canvas:focus{outline:none}
+#gate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0d0f;text-align:center;padding:16px;box-sizing:border-box}
+#gate img{width:84px;height:84px;border-radius:18px}h1{font-size:26px;letter-spacing:4px;margin:0;font-weight:normal}
+form{display:flex;gap:8px}input,button{font:17px system-ui,sans-serif;padding:11px 14px;border-radius:6px;border:1px solid #8a6a3c;background:#1b1713;color:#eadcb8}
+input{width:190px;text-align:center}button{background:#3a2a17}progress{width:min(60vw,420px);height:10px;accent-color:#b98546}
+#say{min-height:22px;font:15px/1.4 system-ui,sans-serif;color:#b9ab8c;max-width:520px}[hidden]{display:none!important}
+</style></head><body>
+<canvas id="canvas"></canvas>
+<div id="gate"><img src="index.180x180.png" alt=""><h1>ABYSS FORGE</h1>
+<form id="ask" hidden><input id="code" aria-label="Giriş kodu" placeholder="Giriş kodu" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button>Aç</button></form>
+<progress id="bar" max="1" value="0" hidden></progress><div id="say" role="status"></div></div>
+<script src="index.js"></script>
+<script>
+const PACK={"version":"ac5b2e0d58ae","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"G0DhpLEFNqdsD7UNcjpqYl3eIKy3otV/2zWVlKZqipfA","size":90389664,"wasm":32012415,"total":122402387,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":8388636},{"file":"part10.bin","size":6503612}]};
+const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const STORE='abyss-'+PACK.version;
+// The unlocked key stays on this device and cannot be read back out of the browser.
+const box=()=>new Promise((y,n)=>{const q=indexedDB.open('abyss-lock',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>y(q.result);q.onerror=()=>n(q.error)});
+async function kept(v){try{const d=await box(),s=d.transaction('k',v?'readwrite':'readonly').objectStore('k'),q=v?s.put(v,'key'):s.get('key');return await new Promise((y,n)=>{q.onsuccess=()=>{d.close();y(q.result)};q.onerror=()=>n(q.error)})}catch(e){return null}}
+async function turn(code){const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(code.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']);
+return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(PACK.salt),iterations:PACK.rounds},raw,{name:'AES-GCM',length:256},false,['decrypt'])}
+const open=(key,b,i)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:new TextEncoder().encode(PACK.version+':'+i)},key,b.subarray(12));
+const fits=async key=>{try{await open(key,b64(PACK.probe),'probe');return true}catch(e){return false}};
+// Every piece is fetched on its own, tried again when the line drops, and kept for the next start.
+async function piece(url,size,step){let store=null;try{store=await caches.open(STORE)}catch(e){}
+const had=store&&await store.match(url);if(had){const b=new Uint8Array(await had.arrayBuffer());if(b.length===size){step(size);return b}}
+for(let go=1;;go++){let got=0;try{const r=await fetch(url+'?v='+PACK.version);if(!r.ok)throw Error('HTTP '+r.status);
+const out=new Uint8Array(size),rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;if(got+value.length>size)throw Error('boyut');out.set(value,got);got+=value.length;step(value.length)}
+if(got!==size)throw Error('eksik');if(store)try{await store.put(url,new Response(out))}catch(e){}return out}catch(e){step(-got);if(go>=6)throw e;await new Promise(r=>setTimeout(r,1500*go))}}}
+async function play(key){$('ask').hidden=true;$('bar').hidden=false;say('Oyun hazırlanıyor. İlk açılışta yaklaşık 100 MB iner, sayfayı kapatma.');
+try{for(const n of await caches.keys())if(n.startsWith('abyss-')&&n!==STORE)await caches.delete(n)}catch(e){}
+let had=0;const step=n=>{had+=n;$('bar').value=had/PACK.total};
+const pck=new Uint8Array(PACK.size);let at=0;
+for(let i=0;i<PACK.parts.length;i++){const p=PACK.parts[i],plain=new Uint8Array(await open(key,await piece(p.file,p.size,step),i));pck.set(plain,at);at+=plain.length}
+const wasm=await piece('index.wasm',PACK.wasm,step);
+const real=window.fetch;window.fetch=(u,...r)=>String(u.url||u).split('?')[0].endsWith('index.wasm')?Promise.resolve(new Response(wasm,{headers:{'content-type':'application/wasm'}})):real.call(window,u,...r);
+say('Uçurum açılıyor…');
+const engine=new Engine({args:['--main-pack','index.pck'],canvasResizePolicy:2,executable:'index',experimentalVK:false,fileSizes:{'index.pck':PACK.size,'index.wasm':PACK.wasm},focusCanvas:true,gdextensionLibs:[]});
+await Promise.all([engine.init('index'),engine.preloadFile(pck.buffer,'index.pck')]);await engine.start({});$('gate').remove()}
+const fail=e=>{console.error(e);say('Açılamadı: '+(e&&e.message||e)+'. İnternetini kontrol edip sayfayı yenile; inen parçalar saklandı.')};
+$('ask').onsubmit=async e=>{e.preventDefault();$('code').blur();say('Kod deneniyor…');try{const key=await turn($('code').value);if(!await fits(key)){say('Kod yanlış.');return}await kept(key);await play(key)}catch(x){fail(x)}};
+(async()=>{const no=Engine.getMissingFeatures({threads:false});if(no.length)return say('Bu tarayıcı oyunu açamıyor: '+no.join(', '));
+const key=await kept();if(key&&await fits(key))return play(key).catch(fail);$('ask').hidden=false;say('Bu oyun özeldir. Giriş kodunu yaz.')})();
+</script></body></html>
