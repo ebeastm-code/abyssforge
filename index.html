@@ -21,9 +21,83 @@ input{width:190px;text-align:center}button{background:#3a2a17}progress{width:min
 // Two dots per point look sharp on a phone; the third only costs heat.
 const DOTS=Math.min(window.devicePixelRatio||1,2);try{Object.defineProperty(window,'devicePixelRatio',{get:()=>DOTS,configurable:true})}catch(e){}
 </script>
+<script>
+/* Pictures leave in step with the screen. Works at 120, 60 and 30 (power saving) alike. */
+(()=>{const real=window.requestAnimationFrame.bind(window);let ran=0,seen=0,gaps=[],gap=16.7;window.abyssPaced=true;
+window.requestAnimationFrame=f=>{const go=t=>{const d=t-seen;if(d>0){seen=t;if(d>4&&d<60){gaps.push(d);if(gaps.length>=40){gap=gaps.sort((a,b)=>a-b)[10];gaps=[]}}}
+if(t-ran>(window.abyssPace||0)-gap/2){ran=t;f(t)}else real(go)};return real(go)}})()
+</script>
+<script>/* Drops repeated drawing orders before they reach the browser: Safari hands each one to another process. */
+(()=>{
+/* The page shows each picture as it is: nothing behind it, no copy kept, no depth of its own. */
+const ask=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,a){return ask.call(this,k,k==='webgl2'?{...a,alpha:false,depth:false,stencil:false,antialias:false,preserveDrawingBuffer:false}:a)};
+const P=WebGL2RenderingContext.prototype,o={};for(const n of Object.getOwnPropertyNames(P)){const d=Object.getOwnPropertyDescriptor(P,n);if(typeof d.value==='function')o[n]=d.value}
+/* "want" is what the engine asked for, "real" what the browser was told. Orders wait until something depends on them. */
+let arr,arrR,vao,vaoR,unit,unitR,uni,uniR,prog,tex,caps,mix,last,base,frame,slots,fixed;const mk=()=>({e:[],d:[],p:[],x:undefined});
+const fresh=()=>{arr=arrR=vaoR=unit=unitR=uni=uniR=prog=mix=frame=undefined;vao=null;tex=new Map();caps={};last={};slots=[];fixed=[];base=mk()};fresh();
+const st=()=>vao?(vao.abyss||(vao.abyss=mk())):base;
+const V=g=>{if(vaoR!==vao){vaoR=vao;o.bindVertexArray.call(g,vao)}},A=g=>{if(arrR!==arr){arrR=arr;o.bindBuffer.call(g,34962,arr)}},U=g=>{if(uniR!==uni){uniR=uni;o.bindBuffer.call(g,35345,uni)}},T=g=>{if(unitR!==unit){unitR=unit;o.activeTexture.call(g,unit)}};
+P.bindBuffer=function(t,b){b=b||null;if(t===34962){arr=b;return}if(t===35345){uni=b;return}if(t===34963){const s=st();if(s.x===b)return;V(this);s.x=b}o.bindBuffer.call(this,t,b)};
+P.bindBufferBase=function(t,i,b){b=b||null;if(t===35345){uni=b;if(slots[i]===b)return;slots[i]=uniR=b}o.bindBufferBase.call(this,t,i,b)};
+P.bindBufferRange=function(t,i,b,f,n){if(t===35345){uni=uniR=b||null;slots[i]=undefined}o.bindBufferRange.call(this,t,i,b,f,n)};
+P.deleteBuffer=function(b){if(b){V(this);if(arr===b)arr=null;if(arrR===b)arrR=null;if(uni===b)uni=null;if(uniR===b)uniR=null;for(let i=0;i<slots.length;i++)if(slots[i]===b)slots[i]=undefined;const s=st();s.p=[];if(s.x===b)s.x=null}o.deleteBuffer.call(this,b)};
+const aim=(g,t)=>{if(t===34962)A(g);else if(t===35345)U(g);else if(t===34963)V(g)};
+for(const n of ['bufferData','bufferSubData','getBufferSubData','getBufferParameter']){const f=o[n];P[n]=function(t,...a){aim(this,t);return f.call(this,t,...a)}}
+P.bindVertexArray=function(v){vao=v||null};
+P.deleteVertexArray=function(v){if(v){if(vao===v)vao=null;V(this)}o.deleteVertexArray.call(this,v)};
+P.enableVertexAttribArray=function(i){const s=st();if(s.e[i]===1)return;V(this);s.e[i]=1;o.enableVertexAttribArray.call(this,i)};
+P.disableVertexAttribArray=function(i){const s=st();if(s.e[i]===0)return;V(this);s.e[i]=0;o.disableVertexAttribArray.call(this,i)};
+P.vertexAttribDivisor=function(i,d){const s=st();if(s.d[i]===d)return;V(this);s.d[i]=d;o.vertexAttribDivisor.call(this,i,d)};
+P.vertexAttribPointer=function(i,n,t,z,w,f){const s=st(),q=s.p[i];z=!!z;if(arr&&q&&q[0]===arr&&q[1]===n&&q[2]===t&&q[3]===z&&q[4]===w&&q[5]===f)return;V(this);A(this);s.p[i]=[arr,n,t,z,w,f];o.vertexAttribPointer.call(this,i,n,t,z,w,f)};
+P.vertexAttribIPointer=function(i,n,t,w,f){const s=st(),q=s.p[i];if(arr&&q&&q[0]===arr&&q[1]===n&&q[2]===t&&q[3]===2&&q[4]===w&&q[5]===f)return;V(this);A(this);s.p[i]=[arr,n,t,2,w,f];o.vertexAttribIPointer.call(this,i,n,t,w,f)};
+P.vertexAttrib4f=function(i,a,b,c,d){const q=fixed[i];if(q&&q[0]===a&&q[1]===b&&q[2]===c&&q[3]===d)return;fixed[i]=[a,b,c,d];o.vertexAttrib4f.call(this,i,a,b,c,d)};
+for(const n of ['vertexAttribI4ui','vertexAttribI4i','vertexAttribI4uiv','vertexAttribI4iv','vertexAttrib1f','vertexAttrib2f','vertexAttrib3f','vertexAttrib1fv','vertexAttrib2fv','vertexAttrib3fv','vertexAttrib4fv']){const f=o[n];P[n]=function(i,...a){fixed[i]=undefined;f.call(this,i,...a)}}
+for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){const f=o[n];P[n]=function(a,b,c,d,e,g){V(this);if(away&&!bending)back(this);f.call(this,a,b,c,d,e,g)}}
+P.useProgram=function(p){if(prog===p)return;prog=p;o.useProgram.call(this,p)};
+P.activeTexture=function(u){unit=u};
+P.bindTexture=function(t,x){x=x||null;const k=unit===undefined?-1:unit*65536+t;if(k>0){if(tex.get(k)===x)return;tex.set(k,x)}T(this);o.bindTexture.call(this,t,x)};
+P.deleteTexture=function(x){tex.clear();o.deleteTexture.call(this,x)};
+for(const n of ['texImage2D','texImage3D','texSubImage2D','texSubImage3D','texStorage2D','texStorage3D','compressedTexImage2D','compressedTexImage3D','compressedTexSubImage2D','compressedTexSubImage3D','copyTexImage2D','copyTexSubImage2D','copyTexSubImage3D','generateMipmap','getTexParameter']){const f=o[n];P[n]=function(...a){T(this);return f.apply(this,a)}}
+for(const n of ['texParameteri','texParameterf']){const f=o[n];P[n]=function(t,k,v){const x=unit===undefined?null:tex.get(unit*65536+t);if(x){const q=x.abyss||(x.abyss={});if(q[k]===v)return;q[k]=v}T(this);f.call(this,t,k,v)}}
+P.enable=function(c){if(caps[c]===1)return;caps[c]=1;o.enable.call(this,c)};P.disable=function(c){if(caps[c]===0)return;caps[c]=0;o.disable.call(this,c)};
+const blend=(a,b,c,d,go)=>{if(mix&&mix[0]===a&&mix[1]===b&&mix[2]===c&&mix[3]===d)return;mix=[a,b,c,d];go()};
+P.blendFunc=function(a,b){blend(a,b,a,b,()=>o.blendFunc.call(this,a,b))};P.blendFuncSeparate=function(a,b,c,d){blend(a,b,c,d,()=>o.blendFuncSeparate.call(this,a,b,c,d))};
+P.blendEquationSeparate=function(a,b){last.blendEquation=undefined;o.blendEquationSeparate.call(this,a,b)};
+for(const n of ['depthMask','depthFunc','cullFace','frontFace','colorMask','viewport','scissor','blendEquation']){const f=o[n];P[n]=function(a,b,c,d){const q=last[n];if(q&&q[0]===a&&q[1]===b&&q[2]===c&&q[3]===d)return;last[n]=[a,b,c,d];f.call(this,a,b,c,d)}}
+for(const n of ['uniform1i','uniform1ui','uniform1f']){const f=o[n];P[n]=function(l,a){if(!l||l.abyss===a)return;l.abyss=a;f.call(this,l,a)}}
+{const f=o.uniformMatrix4fv;P.uniformMatrix4fv=function(l,t,v,a,c){if(!l)return;const s=a||0,m=c||v.length-s;if(m===16&&!t){const q=l.abyss;if(q){let i=0;while(i<16&&q[i]===v[s+i])i++;if(i===16)return;for(i=0;i<16;i++)q[i]=v[s+i]}else{const w=l.abyss=new Array(16);for(let i=0;i<16;i++)w[i]=v[s+i]}}else l.abyss=undefined;a===undefined?f.call(this,l,t,v):c===undefined?f.call(this,l,t,v,a):f.call(this,l,t,v,a,c)}}
+for(const [n,k] of [['uniform2f',2],['uniform3f',3],['uniform4f',4]]){const f=o[n];P[n]=function(l,...v){if(!l)return;const q=l.abyss;if(q&&q.length===k&&v.every((x,i)=>x===q[i]))return;l.abyss=v;f.call(this,l,...v)}}
+for(const [n,k] of [['uniform1uiv',0],['uniform2fv',2],['uniform3fv',3],['uniform4fv',4]]){const f=o[n];P[n]=function(l,v,a,c){if(!l)return;const s=a||0,m=c||v.length-s;if(k?m===k:m<17){const q=l.abyss;if(q&&q.length===m){let i=0;while(i<m&&q[i]===v[s+i])i++;if(i===m)return}const w=new Array(m);for(let i=0;i<m;i++)w[i]=v[s+i];l.abyss=w}else l.abyss=undefined;a===undefined?f.call(this,l,v):c===undefined?f.call(this,l,v,a):f.call(this,l,v,a,c)}}
+/* Depth is copied along with every finished picture although nothing reads the copy. Without it the chip may also throw
+   the scene's own depth away instead of writing it out to memory. */
+P.blitFramebuffer=function(a,b,c,d,e,f,g,h,m,l){back(this);if((m&16640)===16640)o.invalidateFramebuffer.call(this,36008,[36096,36128]);m&=16384;if(m)o.blitFramebuffer.call(this,a,b,c,d,e,f,g,h,m,l)};
+/* Bodies are bent by the graphics chip while the whole screen is bound as its canvas, although nothing is painted then. A
+   phone's chip may load and store that canvas around every single body, so it gets a canvas of one dot meanwhile. */
+let dot,away=false,bending=false;const back=g=>{if(away){away=false;o.bindFramebuffer.call(g,36009,frame||null)}};
+const spare=g=>{if(!dot||dot.g!==g){const x=o.createTexture.call(g),f=o.createFramebuffer.call(g);T(g);if(unitR===undefined)return null;const was=tex.get(unitR*65536+3553)||null;o.bindTexture.call(g,3553,x);o.texStorage2D.call(g,3553,1,32856,1,1);o.bindTexture.call(g,3553,was);o.bindFramebuffer.call(g,36009,f);o.framebufferTexture2D.call(g,36009,36064,3553,x,0);dot={g,f}}return dot.f};
+P.beginTransformFeedback=function(m){bending=true;if(!away&&frame===null){const f=spare(this);if(f){o.bindFramebuffer.call(this,36009,f);away=true}}o.beginTransformFeedback.call(this,m)};
+P.endTransformFeedback=function(){bending=false;o.endTransformFeedback.call(this)};
+for(const n of ['clear','clearBufferfv','clearBufferiv','clearBufferuiv','clearBufferfi','readPixels','drawBuffers','invalidateFramebuffer','framebufferTexture2D','framebufferTextureLayer','framebufferRenderbuffer','checkFramebufferStatus','copyTexImage2D','copyTexSubImage2D','copyTexSubImage3D']){const f=P[n];P[n]=function(...a){back(this);return f.apply(this,a)}}
+addEventListener('webglcontextrestored',()=>{dot=undefined;away=bending=false},true);
+/* The engine asks these on every picture; asking the browser would hold the game until the graphics chip is done. */
+P.bindFramebuffer=function(t,f){f=f||null;if(t!==36008){frame=f;away=false}else back(this);o.bindFramebuffer.call(this,t,f)};P.deleteFramebuffer=function(f){if(frame===f)frame=undefined;o.deleteFramebuffer.call(this,f)};
+P.getParameter=function(k){if(k===36006&&frame!==undefined)return frame;if((k===3089||k===3042||k===2884||k===2929)&&caps[k]!==undefined)return caps[k]===1;V(this);if(arr!==undefined)A(this);if(uni!==undefined)U(this);if(unit!==undefined)T(this);return o.getParameter.call(this,k)};
+addEventListener('webglcontextrestored',fresh,true)})()</script>
+<script>
+/* For every material the engine also builds a stand-in that expects baked light and a sky. This game has neither, so it is
+   never drawn, yet it takes most of the preparing time. An empty one takes its place. Should one ever be drawn after all,
+   the page remembers it and builds everything from the next start on. */
+(()=>{let full=false;try{full=localStorage.getItem('abyss-full')==='1'}catch(e){}window.abyssSpared=0;if(full)return;
+const P=WebGL2RenderingContext.prototype,src=P.shaderSource,make=P.createShader,join=P.attachShader,use=P.useProgram,kind=new WeakMap(),hollow=new WeakSet(),empty=new WeakSet();let now=null;
+P.createShader=function(t){const s=make.call(this,t);if(s)kind.set(s,t);return s};
+P.shaderSource=function(s,t){if(/^#define USE_RADIANCE_MAP\s*$/m.test(t)&&/^#define APPLY_TONEMAPPING\s*$/m.test(t)&&!/^#define DISABLE_LIGHTMAP\s*$/m.test(t)){hollow.add(s);window.abyssSpared++;
+t=kind.get(s)===35633?'#version 300 es\nvoid main(){gl_Position=vec4(0.);}':'#version 300 es\nprecision mediump float;out vec4 c;void main(){c=vec4(0.);}'}else hollow.delete(s);src.call(this,s,t)};
+P.attachShader=function(p,s){if(hollow.has(s))empty.add(p);join.call(this,p,s)};
+P.useProgram=function(p){now=p&&empty.has(p)?p:null;use.call(this,p)};
+for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const f=P[n];P[n]=function(...a){if(now){window.abyssMissed=(window.abyssMissed||0)+1;try{localStorage.setItem('abyss-full','1')}catch(e){}}return f.apply(this,a)}}})()</script>
 <script src="index.js"></script>
 <script>
-const PACK={"version":"9b16a618a181","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"DdVy1yTdLRo2JTEX1efRD7Ru5fdQxfqZkRoqVNixtkau","size":90576548,"wasm":32012415,"total":122589271,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":8388636},{"file":"part10.bin","size":6690496}]};
+const PACK={"version":"6d4452d7b72f","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"VU8pF0xGZmU+piEfLoW9ICwlLygepEcBLo8XMFl60R23","size":70301248,"wasm":32012415,"total":102313915,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":3192412}]};
 const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const STORE='abyss-'+PACK.version;
 // The unlocked key stays on this device and cannot be read back out of the browser.
@@ -49,7 +123,7 @@ const real=window.fetch;window.fetch=(u,...r)=>String(u.url||u).split('?')[0].en
 say('Uçurum açılıyor…');
 const engine=new Engine({args:['--main-pack','index.pck'],canvasResizePolicy:2,executable:'index',experimentalVK:false,fileSizes:{'index.pck':PACK.size,'index.wasm':PACK.wasm},focusCanvas:true,gdextensionLibs:[]});
 await Promise.all([engine.init('index'),engine.preloadFile(pck.buffer,'index.pck')]);await engine.start({});
-const from=Date.now();await new Promise(ok=>{const look=()=>{const w=window.abyssWarm||0;if(w>=2||Date.now()-from>40000)return ok();say('Efektler hazırlanıyor… %'+Math.round(w*100));$('bar').value=w;setTimeout(look,120)};look()});$('gate').remove()}
+const from=Date.now();await new Promise(ok=>{const look=()=>{const w=window.abyssWarm||0;if(w>=2||Date.now()-from>120000)return ok();say(w<=1?'Efektler hazırlanıyor… %'+Math.round(w*100):'Canavarlar uyanıyor… %'+Math.round((w-1)*100));$('bar').value=w<=1?w*.7:.7+(w-1)*.3;setTimeout(look,120)};look()});$('gate').remove()}
 const fail=e=>{console.error(e);say('Açılamadı: '+(e&&e.message||e)+'. İnternetini kontrol edip sayfayı yenile; inen parçalar saklandı.')};
 $('ask').onsubmit=async e=>{e.preventDefault();$('code').blur();say('Kod deneniyor…');try{const key=await turn($('code').value);if(!await fits(key)){say('Kod yanlış.');return}await kept(key);await play(key)}catch(x){fail(x)}};
 (async()=>{const no=Engine.getMissingFeatures({threads:false});if(no.length)return say('Bu tarayıcı oyunu açamıyor: '+no.join(', '));
