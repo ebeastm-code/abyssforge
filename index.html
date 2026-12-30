@@ -105,7 +105,7 @@ P.useProgram=function(p){now=p&&empty.has(p)?p:null;use.call(this,p)};
 for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const f=P[n];P[n]=function(...a){if(now){window.abyssMissed=(window.abyssMissed||0)+1;try{localStorage.setItem('abyss-full','1')}catch(e){}}return f.apply(this,a)}}})()</script>
 <script src="index.js"></script>
 <script>
-const PACK={"version":"db1437b256b0","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"jK6jfVg3+LtI/+o5lM8PWoiWfFCs7ZTibDkdIs45kDJZ","size":75825572,"wasm":32012415,"total":107838267,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":328128}]};
+const PACK={"version":"61cdceb24bf0","salt":"6BkTuvPAj5bKnUUboAch6Q==","rounds":600000,"probe":"5Nyultq3JtphK/6elpWxXKuAaMwe4wBoSyU9E2+ae22M","size":78124784,"wasm":32012415,"total":110137479,"parts":[{"file":"part00.bin","size":8388636},{"file":"part01.bin","size":8388636},{"file":"part02.bin","size":8388636},{"file":"part03.bin","size":8388636},{"file":"part04.bin","size":8388636},{"file":"part05.bin","size":8388636},{"file":"part06.bin","size":8388636},{"file":"part07.bin","size":8388636},{"file":"part08.bin","size":8388636},{"file":"part09.bin","size":2627340}]};
 const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const STORE='abyss-'+PACK.version;
 // The unlocked key stays on this device and cannot be read back out of the browser.
